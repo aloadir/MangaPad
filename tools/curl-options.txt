@@ -1,0 +1,5 @@
+--disable-shared --enable-static --without-libpsl --without-brotli --without-zstd --without-nghttp2 --without-libidn2
+--without-ca-bundle --without-ca-path --without-ca-fallback --without-apple-sectrust --disable-ftp --disable-file --disable-ldap
+--disable-ldaps --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smb
+--disable-smtp --disable-gopher --disable-mqtt --disable-manual --disable-docs --disable-ipfs --disable-unix-sockets
+--disable-ntlm --disable-kerberos-auth --disable-negotiate-auth --disable-aws --disable-websockets --enable-threaded-resolver

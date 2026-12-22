@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleExecutable</key><string>MangaPad</string>
+<key>CFBundleIdentifier</key><string>io.github.mangapad</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleName</key><string>MangaPad</string>
+<key>CFBundleDisplayName</key><string>MangaPad</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleSignature</key><string>????</string>
+<key>CFBundleShortVersionString</key><string>@VER@</string>
+<key>CFBundleVersion</key><string>@VER@</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>MinimumOSVersion</key><string>9.0</string>
+<key>UIDeviceFamily</key><array><integer>2</integer></array>
+<key>UIRequiredDeviceCapabilities</key><array><string>armv7</string></array>
+<key>CFBundleIconFiles</key><array><string>Icon-29</string><string>Icon-40</string><string>Icon-76</string></array>
+<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon-29</string><string>Icon-40</string><string>Icon-76</string></array></dict></dict>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>UIViewControllerBasedStatusBarAppearance</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>Comic, PDF or image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+<key>LSItemContentTypes</key><array><string>io.github.mangapad.cbz</string><string>com.pkware.zip-archive</string><string>public.zip-archive</string><string>com.adobe.pdf</string><string>public.jpeg</string><string>public.png</string><string>com.compuserve.gif</string></array></dict></array>
+<key>UTImportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>io.github.mangapad.cbz</string><key>UTTypeDescription</key><string>Comic archive (CBZ)</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cbz</string></array><key>public.mime-type</key><array><string>application/vnd.comicbook+zip</string><string>application/x-cbz</string></array></dict></dict></array>
+</dict></plist>

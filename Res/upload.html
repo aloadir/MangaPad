@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="@LANG@"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MangaPad</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--ink:#221f26;--dim:#6b6670;--line:#e2ded9;--red:#c43c43;--redink:#fff;--hover:#f1eeea;--ok:#23764a}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a1d;--card:#26252a;--ink:#edebee;--dim:#a5a0ab;--line:#3a383f;--red:#e2646a;--redink:#1b1a1d;--hover:#302e35;--ok:#6cc795}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Noto Sans",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{font-size:24px;margin:0}#free{color:var(--dim)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:7px;padding:8px 14px;cursor:pointer}
+button:hover{background:var(--hover)}button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button.main{background:var(--red);border-color:var(--red);color:var(--redink);font-weight:600}button.main:hover{filter:brightness(1.07)}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:30px 20px;text-align:center;background:var(--card)}
+body.over #drop{border-color:var(--red);background:var(--hover)}
+#drop p{margin:0 0 4px;font-size:18px}#drop small{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}#drop button{margin:0 4px 4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:20px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);min-height:58px}
+#crumbs,#qtitle{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}#crumbs button{border:0;padding:4px 6px;font-weight:600;color:var(--red)}#crumbs span{padding:4px 6px}
+ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:8px;padding:7px 14px;min-height:52px}li+li{border-top:1px solid var(--line)}
+li .n{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}li button.n{border:0;padding:6px 0;font-weight:600}li button.n:hover{background:none;text-decoration:underline}
+li .s{color:var(--dim);font-size:14px;white-space:nowrap}li .act{border:0;padding:6px 9px;font-size:14px;color:var(--dim)}li .act:hover{color:var(--ink)}
+li .bad{color:var(--red);font-size:14px;text-align:right}li .good{color:var(--ok);font-size:14px;white-space:nowrap}
+#queue{max-height:300px;overflow:auto}progress{width:130px;height:8px;accent-color:var(--red)}
+.empty,#ignored{color:var(--dim);padding:22px 14px;text-align:center;margin:0}#ignored{padding:10px 14px;border-top:1px solid var(--line);font-size:14px;text-align:left}
+#off{background:var(--red);color:var(--redink);border-radius:10px;padding:12px 16px;margin-bottom:18px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog p{margin:0 0 14px;overflow-wrap:anywhere;white-space:pre-line}dialog input[type=text]{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:inherit;margin-bottom:14px}
+dialog label{display:flex;gap:8px;align-items:center;margin-bottom:14px}dialog .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media (max-width:560px){li{flex-wrap:wrap}li .n{flex-basis:100%}progress{flex:1}.bar{flex-wrap:wrap}}
+</style></head><body><main>
+<header><h1>MangaPad</h1><span id="free"></span></header>
+<div id="off" role="alert" hidden></div>
+<section id="drop"><p id="t1"></p><small id="t2"></small><button class="main" id="pickF"></button><button id="pickD"></button>
+<input type="file" id="inF" multiple accept=".cbz,.zip,.pdf,.jpg,.jpeg,.jfif,.png,.gif,.webp,.bmp,.tif,.tiff" hidden><input type="file" id="inD" webkitdirectory hidden></section>
+<section class="box" id="qbox" hidden><div class="bar"><span id="qtitle" role="status"></span><button id="qstop"></button><button id="qclear"></button></div><ul id="queue"></ul><p id="ignored" hidden></p></section>
+<section class="box"><div class="bar"><nav id="crumbs"></nav><button id="mk"></button></div><ul id="list"></ul></section>
+</main><dialog id="dlg"><form method="dialog"><p id="dt"></p><input type="text" id="di" autocomplete="off"><label id="dal"><input type="checkbox" id="da"><span id="dax"></span></label><div class="row" id="db"></div></form></dialog>
+<script>
+'use strict';
+const PT='@LANG@'==='pt',L=(e,p)=>PT?p:e,$=i=>document.getElementById(i),H={'X-MangaPad':'1'};
+let path=[],q=[],busy=false,xhr=null,all=null,ignored=[],loadNo=0;
+$('t1').textContent=L('Drag files or folders here','Arraste arquivos ou pastas para cá');
+$('t2').textContent=L('CBZ, ZIP, PDF and images. They go into the folder shown below.','CBZ, ZIP, PDF e imagens. Eles vão para a pasta mostrada abaixo.');
+$('pickF').textContent=L('Choose files','Escolher arquivos');$('pickD').textContent=L('Choose a folder','Escolher uma pasta');$('mk').textContent=L('New folder','Nova pasta');
+$('qstop').textContent=L('Stop','Parar');$('qclear').textContent=L('Clear list','Limpar lista');$('dax').textContent=L('Do the same for the other files','Fazer o mesmo com os outros arquivos');
+$('off').textContent=L("Can't reach the iPad. Open Files › Send files from your PC on it and keep that screen open.",'Não foi possível acessar o iPad. Abra nele Arquivos › Enviar arquivos do PC e mantenha a tela aberta.');
+const size=n=>{const u=['B','KB','MB','GB'];let i=0;while(n>=1000&&i<3){n/=1000;i++}return n.toLocaleString(PT?'pt-BR':'en',{maximumFractionDigits:i>1?1:0})+' '+u[i]};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const url=(op,o)=>'/api/'+op+'?'+Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+async function api(op,o,post=true){
+  let r;try{r=await fetch(url(op,o),{method:post?'POST':'GET',headers:H})}catch(e){$('off').hidden=false;throw{net:true,message:$('off').textContent}}
+  $('off').hidden=true;const j=await r.json().catch(()=>({}));if(!r.ok)throw j;return j}
+function ask({text,input,check,buttons}){return new Promise(done=>{
+  const d=$('dlg');$('dt').textContent=text;$('di').hidden=input==null;$('di').value=input||'';$('dal').hidden=!check;$('da').checked=false;$('db').replaceChildren();
+  for(const[label,val,main]of buttons){const b=el('button',main?'main':'',label);b.value=val;b.type=main?'submit':'button';if(!main)b.onclick=()=>d.close(val);$('db').append(b)}
+  d.returnValue='';d.onclose=()=>done({v:d.returnValue,text:$('di').value.trim(),all:$('da').checked});d.showModal();if(input!=null){$('di').focus();const k=input.lastIndexOf('.');$('di').setSelectionRange(0,k>0&&/\.(cbz|zip|pdf|jpe?g|jfif|png|gif|webp|bmp|tiff?)$/i.test(input)?k:input.length)}})}
+const note=e=>ask({text:e.message||L('Something went wrong.','Algo deu errado.'),buttons:[['OK','ok',true]]});
+async function load(){
+  const no=++loadNo;let j;try{j=await api('list',{path:path.join('/')},false)}catch(e){if(!e.net&&path.length&&no===loadNo){path=[];return load()}return}
+  if(no!==loadNo)return;$('free').textContent=size(j.free)+L(' free on the iPad',' livres no iPad');
+  const c=$('crumbs');c.replaceChildren();['Manga',...path].forEach((n,i,a)=>{if(i)c.append('›');if(i===a.length-1)c.append(el('span','',n));else{const b=el('button','',n);b.onclick=()=>{path=path.slice(0,i);load()};c.append(b)}});
+  const l=$('list');l.replaceChildren();if(!j.entries.length)l.append(el('p','empty',L('This folder is empty.','Esta pasta está vazia.')));
+  for(const e of[...j.entries.filter(x=>x.dir),...j.entries.filter(x=>!x.dir)]){
+    const li=el('li'),full=[...path,e.name].join('/');let n;if(e.dir){n=el('button','n','📁 '+e.name);n.onclick=()=>{path=[...path,e.name];load()}}else n=el('span','n',e.name);
+    const r=el('button','act',L('Rename','Renomear')),d=el('button','act',L('Delete','Apagar'));r.setAttribute('aria-label',r.textContent+' '+e.name);d.setAttribute('aria-label',d.textContent+' '+e.name);
+    r.onclick=async()=>{const a=await ask({text:L('New name','Novo nome'),input:e.name,buttons:[[L('Cancel','Cancelar'),''],[L('Rename','Renomear'),'ok',true]]});if(a.v==='ok'&&a.text&&a.text!==e.name){try{await api('rename',{path:full,name:a.text})}catch(x){await note(x)}load()}};
+    d.onclick=async()=>{const a=await ask({text:(e.dir?L('Delete this folder and everything in it?','Apagar esta pasta e tudo o que há nela?'):L('Delete this file from the iPad?','Apagar este arquivo do iPad?'))+'\n'+e.name+'\n\n'+L("This can't be undone.",'Não é possível desfazer.'),buttons:[[L('Cancel','Cancelar'),''],[L('Delete','Apagar'),'ok',true]]});if(a.v==='ok'){try{await api('delete',{path:full})}catch(x){await note(x)}load()}};
+    li.append(n,el('span','s',e.dir?'':size(e.size)),r,d);l.append(li)}}
+$('mk').onclick=async()=>{const a=await ask({text:L('Folder name','Nome da pasta'),input:'',buttons:[[L('Cancel','Cancelar'),''],[L('Create','Criar'),'ok',true]]});if(a.v==='ok'&&a.text){try{await api('mkdir',{path:path.join('/'),name:a.text})}catch(x){await note(x)}load()}};
+// ---- sending, one file at a time so the iPad keeps up
+const good=n=>/\.(cbz|zip|pdf|jpe?g|jfif|png|gif|webp|bmp|tiff?)$/i.test(n);
+function add(files){          // [{file, sub}]
+  const base=path.slice();files.sort((a,b)=>(a.sub+'/'+a.file.name).localeCompare(b.sub+'/'+b.file.name,undefined,{numeric:true}));
+  for(const{file,sub}of files){const parts=sub.split('/').filter(Boolean);if(file.name.startsWith('.')||parts.some(p=>p.startsWith('.')||p==='__MACOSX'))continue;if(!good(file.name)){if(!/\.(xml|txt|nfo|db|ini|json)$/i.test(file.name))ignored.push(file.name);continue}
+    const i={file,dir:[...base,...parts].join('/'),st:'wait'};i.li=el('li');i.li.append(el('span','n',(sub?sub+'/':'')+file.name));i.end=el('span','s');i.li.append(i.end);$('queue').append(i.li);q.push(i);show(i)}
+  $('qbox').hidden=!q.length&&!ignored.length;$('ignored').hidden=!ignored.length;$('ignored').textContent=L('Not sent, because the app only opens CBZ, ZIP, PDF and JPG, PNG, GIF, WebP, BMP or TIFF images: ','Não enviados, porque o app só abre CBZ, ZIP, PDF e imagens JPG, PNG, GIF, WebP, BMP ou TIFF: ')+ignored.slice(0,8).join(', ')+(ignored.length>8?` (+${ignored.length-8})`:'');title();run()}
+function show(i){let e;if(i.st==='wait')e=el('span','s',L('Waiting','Na fila'));else if(i.st==='send'){e=el('progress');e.max=1;e.value=0;i.bar=e}else if(i.st==='ok')e=el('span','good',L('Sent','Enviado'));else if(i.st==='skip')e=el('span','s',L('Skipped','Ignorado'));else{e=el('span','bad',i.why);const b=el('button','act',L('Try again','Tentar de novo'));b.onclick=()=>{i.st='wait';b.remove();show(i);run()};i.li.append(b)}i.end.replaceWith(e);i.end=e}
+function title(){const w=q.filter(i=>i.st==='wait'||i.st==='send').length,k=q.filter(i=>i.st==='ok').length,f=q.filter(i=>i.st==='bad').length;
+  $('qtitle').textContent=w?L(`Sending: ${k} of ${q.length} done`,`Enviando: ${k} de ${q.length} concluídos`):(L(`${k} sent`,`${k} enviados`)+(f?L(`, ${f} failed`,`, ${f} com falha`):''));$('qstop').hidden=!w;$('qclear').hidden=!!w}
+const send=(i,mode)=>new Promise((ok,no)=>{const x=xhr=new XMLHttpRequest;x.open('POST',url('upload',{path:i.dir,name:i.file.name,mode}));x.setRequestHeader('X-MangaPad','1');x.upload.onprogress=e=>{if(i.bar&&e.lengthComputable)i.bar.value=e.loaded/e.total};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j):no(j)};x.onerror=()=>no({net:true,message:L('The connection to the iPad was lost.','A conexão com o iPad foi perdida.')});x.onabort=()=>no({message:L('Stopped','Interrompido')});x.send(i.file)});
+async function one(i){let mode='';try{await api('check',{path:i.dir,name:i.file.name,size:i.file.size})}catch(e){if(e.error!=='exists')throw e;
+    if(all)mode=all;else{const a=await ask({text:L('This file is already on the iPad:','Este arquivo já está no iPad:')+'\n'+i.file.name,check:q.some(o=>o!==i&&o.st==='wait'),buttons:[[L('Replace','Substituir'),'replace'],[L('Keep both','Manter os dois'),'keep'],[L('Skip','Pular'),'skip',true]]});mode=a.v||'skip';if(a.all)all=mode}
+    if(mode==='skip')return'skip'}
+  await send(i,mode);return'ok'}
+async function run(){if(busy)return;busy=true;let i;while((i=q.find(o=>o.st==='wait'))){i.st='send';show(i);title();i.li.scrollIntoView({block:'nearest'});try{i.st=await one(i)}catch(e){i.st='bad';i.why=e.message||L('Not sent','Não enviado');if(e.net){for(const o of q)if(o.st==='wait'){o.st='bad';o.why=e.message;show(o)}show(i);title();$('off').hidden=false;break}}show(i);title()}busy=false;xhr=null;all=null;title();load()}
+$('qstop').onclick=()=>{for(const o of q)if(o.st==='wait'){o.st='bad';o.why=L('Stopped','Interrompido');show(o)}if(xhr)xhr.abort();title()};
+$('qclear').onclick=()=>{q=[];ignored=[];$('queue').replaceChildren();$('ignored').hidden=true;$('qbox').hidden=true};
+$('pickF').onclick=()=>$('inF').click();$('pickD').onclick=()=>$('inD').click();
+$('inF').onchange=e=>{add([...e.target.files].map(file=>({file,sub:''})));e.target.value=''};
+$('inD').onchange=e=>{add([...e.target.files].map(file=>({file,sub:file.webkitRelativePath.split('/').slice(0,-1).join('/')})));e.target.value=''};
+async function walk(en,sub,out){if(en.isFile){out.push({file:await new Promise((a,b)=>en.file(a,b)),sub})}else{const r=en.createReader();for(;;){const p=await new Promise((a,b)=>r.readEntries(a,b));if(!p.length)break;for(const x of p)await walk(x,sub?sub+'/'+en.name:en.name,out)}}}
+let depth=0;addEventListener('dragenter',e=>{e.preventDefault();depth++;document.body.classList.add('over')});addEventListener('dragleave',()=>{if(--depth<=0){depth=0;document.body.classList.remove('over')}});addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{e.preventDefault();depth=0;document.body.classList.remove('over');const es=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean),fs=[...e.dataTransfer.files],out=[];try{if(es.length)for(const x of es)await walk(x,'',out);else fs.forEach(file=>out.push({file,sub:''}))}catch(x){await note({message:L("Some files couldn't be read.",'Alguns arquivos não puderam ser lidos.')})}add(out)});
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});load();
+</script></body></html>
