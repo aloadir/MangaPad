@@ -47,7 +47,8 @@ They cover the MangaDex client, downloads, storage, groups, the reader's paging,
 They don't cover how the screens look or real speed: check those on an iPad.
 
 ```sh
-tools/setup-tests.sh   # once; the packages it needs are listed at the top of the file
+# After tools/setup.sh, install the apt/pip prerequisites listed at the top of tools/setup-tests.sh.
+tools/setup-tests.sh   # once; builds the GNUstep host runtime and test libraries
 Tests/run_all.sh
 ```
 
