@@ -79,3 +79,7 @@ MangaPad isn't affiliated with MangaDex.
 The app includes [curl](https://curl.se), [Mbed TLS](https://github.com/Mbed-TLS/mbedtls),
 [libwebp](https://chromium.googlesource.com/webm/libwebp) and [zlib](https://zlib.net).
 Their licenses are in [`Res/Licenses.txt`](Res/Licenses.txt).
+
+## License
+
+MangaPad is released under the [MIT License](LICENSE). The libraries it includes keep their own licenses, listed above.
