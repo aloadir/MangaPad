@@ -1,6 +1,7 @@
 #import "MRDownloader.h"
 #import "MRProvider.h"
 #import "MRMangaDex.h"
+#import "MRMangaFire.h"
 #import "MRStore.h"
 NSString *const MRDownloadsChanged=@"MRDownloadsChanged";
 NSString *const MRUpdaterChanged=@"MRUpdaterChanged";
@@ -31,7 +32,7 @@ BOOL MRIsDownloaded(NSString *c){ return [[MRDownloader shared] isDone:c]; }
 - (NSArray *)failed{ return [_failed copy]; }
 - (void)add:(NSArray *)chs title:(NSString *)t{
     for(MRChapter *c in chs){
-        if(![c.kind isEqualToString:@"md"]||c.externalURL.length||_done[c.ident]||[self progressOf:c.ident]) continue;
+        if(!MRIsOnlineKind(c.kind)||c.externalURL.length||_done[c.ident]||[self progressOf:c.ident]) continue;
         [self dropFailed:c.ident]; [_queue addObject:@{@"c":[c toDict],@"title":t?:@""}]; [_ids addObject:c.ident];
     }
     [self changed]; [self pump];
@@ -88,7 +89,7 @@ BOOL MRIsDownloaded(NSString *c){ return [[MRDownloader shared] isDone:c]; }
     [_p cancel]; _p=nil; _cur=nil; [_queue removeObjectIdenticalTo:job]; [_ids removeObject:job[@"c"][@"ident"]];
     if(e) [_failed addObject:@{@"c":job[@"c"],@"title":job[@"title"]?:@"",@"error":e.localizedDescription?:@""}];
     [self changed];
-    // One chapter every 2 seconds at most: MangaDex allows 40 of these requests per minute, and reading uses the same allowance.
+    // One chapter every 2 seconds at most, so a long queue doesn't burst any one source.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((e?5:2)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self pump]; });
 }
 @end
@@ -99,9 +100,9 @@ BOOL MRIsDownloaded(NSString *c){ return [[MRDownloader shared] isDone:c]; }
 - (void)checkIfDue{ MRStore *s=[MRStore shared]; if(s.autoCheck&&[[NSDate date] timeIntervalSince1970]-s.lastCheck>3*3600) [self check]; }
 - (void)check{
     if(_running) return; _todo=[NSMutableArray array]; _found=_errors=0;
-    for(NSDictionary *i in [MRStore shared].library) if([i[@"kind"] isEqual:@"md"]) [_todo addObject:i[@"key"]];
+    for(NSDictionary *i in [MRStore shared].library) if(MRIsOnlineKind(i[@"kind"])) [_todo addObject:i[@"key"]];
     _total=(NSInteger)_todo.count;
-    if(!_total){ [self say:T(@"No MangaDex series in your library yet.",@"Ainda não há séries do MangaDex na biblioteca.")]; return; }
+    if(!_total){ [self say:T(@"No series from online sources in your library yet.",@"Ainda não há séries de fontes online na biblioteca.")]; return; }
     _running=YES; [self next];
 }
 - (void)next{
@@ -115,11 +116,11 @@ BOOL MRIsDownloaded(NSString *c){ return [[MRDownloader shared] isDone:c]; }
     [self say:[NSString stringWithFormat:T(@"Checking %ld of %ld…",@"Verificando %ld de %ld…"),(long)(_total-(NSInteger)_todo.count),(long)_total]];
     NSDictionary *item=[[MRStore shared] itemForKey:key]; MRManga *m=[MRManga fromDict:item[@"manga"]];
     if(!m){ [self next]; return; }
-    [MRMangaDex latestOf:m.ident langs:[MRStore shared].chapterLangs done:^(NSArray *chs,NSError *e){
+    void(^recv)(NSArray *,NSError *)=^(NSArray *chs,NSError *e){
         NSMutableDictionary *it=[[MRStore shared] itemForKey:key];
         if(e) self->_errors++;
         else if(it){
-            // The newest release date already seen, in MangaDex's own clock (ISO dates sort as text).
+            // The newest release date already seen, in the source's own clock (ISO dates sort as text).
             NSString *mark=MRObj(it[@"watermark"],[NSString class]), *newest=mark?:@""; NSMutableArray *add=[NSMutableArray array];
             for(MRChapter *c in chs){
                 if([c.readableAt compare:newest]==NSOrderedDescending) newest=c.readableAt;
@@ -129,6 +130,8 @@ BOOL MRIsDownloaded(NSString *c){ return [[MRDownloader shared] isDone:c]; }
             self->_found+=(NSInteger)add.count; if(add.count) [[MRStore shared] addUpdates:add]; else [[MRStore shared] saveSoon];
         }
         [self next];
-    }];
+    };
+    if([m.source isEqualToString:@"mf"]) [MRMangaFire chaptersOf:m.ident done:recv];
+    else [MRMangaDex latestOf:m.ident langs:[MRStore shared].chapterLangs done:recv];
 }
 @end
