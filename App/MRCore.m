@@ -65,6 +65,7 @@ static NSArray *langTable(void){
 }
 NSArray *MRAllLangs(void){ return [langTable() valueForKey:@"firstObject"]; }
 NSString *MRLangName(NSString *c){ for(NSArray *p in langTable()) if([p[0] isEqualToString:c]) return p[1]; return c?:@"?"; }
+BOOL MRIsOnlineKind(NSString *kind){ return [kind isEqualToString:@"md"]||[kind isEqualToString:@"mf"]; }
 BOOL MRIsImageName(NSString *n){
     NSString *l=n.lastPathComponent; if([l hasPrefix:@"."] || [n rangeOfString:@"__MACOSX"].length) return NO;
     return [@[@"jpg",@"jpeg",@"jfif",@"png",@"gif",@"webp",@"bmp",@"tif",@"tiff"] containsObject:l.pathExtension.lowercaseString];
@@ -81,11 +82,11 @@ NSString *MRHashKey(NSString *s){
 @implementation MRChapter
 - (NSString *)key{ return [NSString stringWithFormat:@"%@:%@",_kind,_ident]; }
 - (NSString *)displayTitle{
-    if(![_kind isEqualToString:@"md"]) return _title.length?_title:_ident.lastPathComponent.stringByDeletingPathExtension;
+    if(!MRIsOnlineKind(_kind)) return _title.length?_title:_ident.lastPathComponent.stringByDeletingPathExtension;
     NSMutableString *s=[NSMutableString string];
     if(_volume.length) [s appendFormat:@"Vol. %@ ",_volume];
     if(_number.length) [s appendFormat:T(@"Ch. %@",@"Cap. %@"),_number]; else if(!_title.length) [s appendString:@"Oneshot"];
-    if(_title.length) [s appendFormat:@"%@%@",s.length?@" – ":@"",_title];
+    if(_title.length) [s appendFormat:@"%@%@",s.length?@" - ":@"",_title];
     return s;
 }
 - (NSDictionary *)toDict{
@@ -103,18 +104,19 @@ NSString *MRHashKey(NSString *s){
 @end
 @implementation MRManga
 - (NSString *)coverURL:(NSInteger)size{
+    if(_coverURLString.length) return _coverURLString;
     if(!_coverFile.length) return nil;
     return [NSString stringWithFormat:@"https://uploads.mangadex.org/covers/%@/%@.%ld.jpg",_ident,_coverFile,(long)size];
 }
 - (NSDictionary *)toDict{
     NSMutableDictionary *d=[NSMutableDictionary dictionary];
-    for(NSString *k in @[@"ident",@"title",@"author",@"desc",@"status",@"coverFile",@"originalLang",@"langs"]){ id v=[self valueForKey:k]; if(v) d[k]=v; }
+    for(NSString *k in @[@"ident",@"title",@"author",@"desc",@"status",@"coverFile",@"originalLang",@"source",@"coverURLString",@"langs"]){ id v=[self valueForKey:k]; if(v) d[k]=v; }
     d[@"longStrip"]=@(_longStrip); return d;
 }
 + (MRManga *)fromDict:(NSDictionary *)d{
     d=MRObj(d,[NSDictionary class]); if(!d) return nil;
     MRManga *m=[MRManga new];
-    for(NSString *k in @[@"ident",@"title",@"author",@"desc",@"status",@"coverFile",@"originalLang"]){ id v=MRObj(d[k],[NSString class]); if(v) [m setValue:v forKey:k]; }
+    for(NSString *k in @[@"ident",@"title",@"author",@"desc",@"status",@"coverFile",@"originalLang",@"source",@"coverURLString"]){ id v=MRObj(d[k],[NSString class]); if(v) [m setValue:v forKey:k]; }
     m.langs=MRObj(d[@"langs"],[NSArray class])?:@[]; m.longStrip=[MRObj(d[@"longStrip"],[NSNumber class]) boolValue];
     return m.ident?m:nil;
 }
@@ -133,7 +135,7 @@ NSArray *MRSortChapters(NSArray *ch){
     }];
 }
 static BOOL sameCh(MRChapter *a, MRChapter *b){
-    if(![a.kind isEqualToString:@"md"]) return NO;
+    if(!MRIsOnlineKind(a.kind)||![a.kind isEqualToString:b.kind]) return NO;
     if(!a.number.length || !b.number.length) return NO;
     if(![a.number isEqualToString:b.number]) return NO;
     return !a.volume.length || !b.volume.length || [a.volume isEqualToString:b.volume];
