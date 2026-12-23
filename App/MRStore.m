@@ -58,6 +58,8 @@ NSString *const MRStoreChanged=@"MRStoreChanged";
 - (void)setKeepAwake:(BOOL)v{ [self set:@"awake" to:@(v)]; }
 - (NSInteger)theme{ NSInteger t=[[self s:@"theme" or:@0] integerValue]; return t<0||t>2?0:t; }
 - (void)setTheme:(NSInteger)v{ [self set:@"theme" to:@(v)]; }
+- (NSString *)searchSource{ return MRObj(_d[@"settings"][@"src"],[NSString class]); }
+- (void)setSearchSource:(NSString *)v{ if(v.length) _d[@"settings"][@"src"]=v; else [_d[@"settings"] removeObjectForKey:@"src"]; [self saveSoon]; }
 static NSString *moved(NSString *s,NSString *from,NSString *to){      // s is a path or "kind:path"; nil if it isn't inside from
     NSRange r=[s rangeOfString:from]; if(!r.length||r.location>5||(r.location&&[s characterAtIndex:r.location-1]!=':')) return nil;
     NSString *rest=[s substringFromIndex:NSMaxRange(r)]; return rest.length&&![rest hasPrefix:@"/"]?nil:[[[s substringToIndex:r.location] stringByAppendingString:to] stringByAppendingString:rest];
@@ -126,15 +128,19 @@ static NSString *moved(NSString *s,NSString *from,NSString *to){      // s is a 
     [self set:@"unseen" to:@(self.unseenUpdates+(NSInteger)u.count)]; [self changed];
 }
 - (void)clearUpdates{ [_d[@"updates"] removeAllObjects]; [self set:@"unseen" to:@0]; [self changed]; }
-- (NSString *)chPath:(NSString *)m{ NSString *d=[MRBaseDir() stringByAppendingPathComponent:@"Lists"]; MREnsureDir(d); return [d stringByAppendingPathComponent:[MRSafeName(m) stringByAppendingString:@".json"]]; }
-- (NSArray *)cachedChapters:(NSString *)m{
-    NSData *j=m?[NSData dataWithContentsOfFile:[self chPath:m]]:nil; if(!j) return nil;
+// one cache file per source and series: Lists/md_<uuid>.json
+- (NSString *)chPath:(NSString *)m source:(NSString *)src{
+    NSString *d=[MRBaseDir() stringByAppendingPathComponent:@"Lists"]; MREnsureDir(d);
+    return [d stringByAppendingPathComponent:[MRSafeName([NSString stringWithFormat:@"%@_%@",src?:@"md",m?:@""]) stringByAppendingString:@".json"]];
+}
+- (NSArray *)cachedChapters:(NSString *)m forSource:(NSString *)src{
+    NSData *j=m?[NSData dataWithContentsOfFile:[self chPath:m source:src]]:nil; if(!j) return nil;
     NSArray *a=MRObj([NSJSONSerialization JSONObjectWithData:j options:0 error:NULL],[NSArray class]); if(!a) return nil;
     NSMutableArray *o=[NSMutableArray array]; for(id d in a){ MRChapter *c=[MRChapter fromDict:d]; if(c) [o addObject:c]; }
     return o;
 }
-- (void)cacheChapters:(NSArray *)ch forManga:(NSString *)m{
+- (void)cacheChapters:(NSArray *)ch forManga:(NSString *)m source:(NSString *)src{
     NSMutableArray *a=[NSMutableArray array]; for(MRChapter *c in ch) [a addObject:[c toDict]];
-    NSString *p=[self chPath:m]; dispatch_async(_q,^{ [[NSJSONSerialization dataWithJSONObject:a options:0 error:NULL] writeToFile:p atomically:YES]; });
+    NSString *p=[self chPath:m source:src]; dispatch_async(_q,^{ [[NSJSONSerialization dataWithJSONObject:a options:0 error:NULL] writeToFile:p atomically:YES]; });
 }
 @end
