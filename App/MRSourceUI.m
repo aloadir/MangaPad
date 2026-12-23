@@ -46,6 +46,12 @@
 - (void)reloadPage { [_webView reload]; }
 @end
 
+void MROpenSourceURL(NSString *url, NSString *title, UIViewController *from) {
+    if (!url.length || !from.navigationController) return;
+    MRSourceBrowserVC *browser = [[MRSourceBrowserVC alloc] initWithURL:url title:title];
+    [from.navigationController pushViewController:browser animated:YES];
+}
+
 @interface MRSourceSearchVC () <UISearchBarDelegate>
 @end
 
