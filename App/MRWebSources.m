@@ -38,7 +38,7 @@ NSString *MRWebSourceSearchURL(NSString *sourceID, NSString *query) {
     if ([sourceID isEqualToString:@"mg"])
         return [NSString stringWithFormat:@"https://www.mangago.me/r/l_search/?name=%@", q];
     if ([sourceID isEqualToString:@"mh"])
-        return [NSString stringWithFormat:@"https://www.mangahere.cc/search.php?name=%@", q];
+        return [NSString stringWithFormat:@"https://www.mangahere.cc/search?title=%@", q];
     // Use the site's public advanced-search page. The in-app browser remains available
     // when the site changes its search form or requires normal browser interaction.
     return [NSString stringWithFormat:@"https://demonicscans.org/advanced.php?search=%@", q];
@@ -94,7 +94,7 @@ static NSArray *MRParseWebManga(NSString *sourceID, NSData *data) {
         NSString *href = [html substringWithRange:[match rangeAtIndex:2]];
         if (!href.length || [href hasPrefix:@"#"] || [href hasPrefix:@"javascript:"]) continue;
         NSURL *url = [NSURL URLWithString:href relativeToURL:base].absoluteURL;
-        if (![@[@"http", @"https"] containsObject:url.scheme.lowercaseString]) continue;
+        if (!url || ![@[@"http", @"https"] containsObject:url.scheme.lowercaseString]) continue;
         if (!MRWebHostBelongs(url.host, source[@"hosts"])) continue;
         if ([url.path rangeOfString:source[@"path"] options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
         NSString *key = url.absoluteString;
@@ -116,7 +116,10 @@ static NSArray *MRParseWebManga(NSString *sourceID, NSData *data) {
         item.url = key;
         item.subtitle = item.sourceName;
         NSString *img = MRHTMLAttribute(inner, @"data-src") ?: MRHTMLAttribute(inner, @"src");
-        if (img.length) item.coverURL = [NSURL URLWithString:img relativeToURL:base].absoluteURL.absoluteString;
+        if (img.length) {
+            NSURL *cover = [NSURL URLWithString:img relativeToURL:base].absoluteURL;
+            if (cover && [@[@"http", @"https"] containsObject:cover.scheme.lowercaseString]) item.coverURL = cover.absoluteString;
+        }
         [seen addObject:key];
         [out addObject:item];
         if (out.count >= 60) break;
