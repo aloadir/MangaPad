@@ -195,11 +195,14 @@ void MRFillFileCell(MRGridCell *c,NSDictionary *i){
     [super viewDidLoad]; self.title=@"MangaDex"; _r=[NSMutableArray array]; self.collectionView.backgroundColor=MRBg(); self.collectionView.indicatorStyle=MRIsDark()?UIScrollViewIndicatorStyleWhite:UIScrollViewIndicatorStyleDefault; self.collectionView.alwaysBounceVertical=YES; self.collectionView.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag; [self.collectionView registerClass:[MRGridCell class] forCellWithReuseIdentifier:@"c"];
     _sb=[[UISearchBar alloc] initWithFrame:CGRectMake(0,0,360,44)]; _sb.placeholder=T(@"Search MangaDex",@"Buscar no MangaDex"); _sb.delegate=self; if(MRIsDark()){ _sb.searchBarStyle=UISearchBarStyleMinimal; _sb.keyboardAppearance=UIKeyboardAppearanceDark; for(UIView *a in _sb.subviews) for(UIView *f in [a.subviews arrayByAddingObject:a]) if([f isKindOfClass:[UITextField class]]) [(UITextField *)f setTextColor:MRText()]; } self.navigationItem.titleView=_sb;
     _seg=[[UISegmentedControl alloc] initWithItems:@[T(@"Popular",@"Populares"),T(@"Latest",@"Recentes")]]; _seg.selectedSegmentIndex=0; [_seg addTarget:self action:@selector(fresh) forControlEvents:UIControlEventValueChanged]; self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:_seg];
-    self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:T(@"Languages",@"Idiomas") style:UIBarButtonItemStylePlain target:self action:@selector(langs)];
+    UIBarButtonItem *languages=[[UIBarButtonItem alloc] initWithTitle:T(@"Languages",@"Idiomas") style:UIBarButtonItemStylePlain target:self action:@selector(langs)];
+    UIBarButtonItem *sources=[[UIBarButtonItem alloc] initWithTitle:T(@"Sources",@"Fontes") style:UIBarButtonItemStylePlain target:self action:@selector(sources)];
+    self.navigationItem.rightBarButtonItems=@[languages,sources];
 }
 - (void)viewDidLayoutSubviews{ [super viewDidLayoutSubviews]; MRFitGrid(self.collectionView); }
 - (void)viewWillAppear:(BOOL)a{ [super viewWillAppear:a]; if(![_langsUsed isEqual:[MRStore shared].chapterLangs]) [self fresh]; }
 - (void)langs{ [self.navigationController pushViewController:[[MRLangsVC alloc] initWithStyle:UITableViewStyleGrouped] animated:YES]; }
+- (void)sources{ [self.navigationController pushViewController:[MRSourceSearchVC new] animated:YES]; }
 - (void)fresh{ _gen++; _busy=NO; _off=_total=0; [_r removeAllObjects]; [self.collectionView reloadData]; _langsUsed=[MRStore shared].chapterLangs; [self more]; }
 - (void)more{
     if(_busy||(_off>0&&_off>=_total)) return; _busy=YES; NSInteger g=_gen; __weak MRSearchVC *w=self; if(!_r.count) self.collectionView.backgroundView=MREmptyLabel(T(@"Loading…",@"Carregando…"));
