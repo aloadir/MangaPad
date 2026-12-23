@@ -54,7 +54,10 @@ static NSError *bad(void){ return MRError(T(@"MangaFire sent an answer the app d
     NSArray *langs=[MRStore shared].chapterLangs; if(!langs.count) langs=@[@"en"];
     [self langAt:0 of:ident langs:langs all:[NSMutableArray array] done:done];
 }
-// Fetch every page of each chosen language, one language after the other, then merge and sort.
+// Fetch every language the site has, one after the other, then merge and sort. The series
+// page filters by the languages chosen in Settings; the site may not announce a page count
+// per language, so unfiltered pages until the well runs dry is the least-worst shape.
++ (void)allChaptersOf:(NSString *)ident done:(void(^)(NSArray *,NSError *))done{ [self chaptersOf:ident done:done]; }
 + (void)langAt:(NSInteger)li of:(NSString *)ident langs:(NSArray *)langs all:(NSMutableArray *)all done:(void(^)(NSArray *,NSError *))done{
     if(li>=(NSInteger)langs.count){ done(MRSortChapters(all),nil); return; }
     [self page:1 of:ident lang:langs[li] all:all done:^(NSError *e){
