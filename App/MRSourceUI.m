@@ -1,3 +1,4 @@
+#import <math.h>
 #import "MRUI.h"
 #import "MRWebSources.h"
 
@@ -43,6 +44,9 @@
 - (void)goBack { if (_webView.canGoBack) [_webView goBack]; }
 - (void)goForward { if (_webView.canGoForward) [_webView goForward]; }
 - (void)reloadPage { [_webView reload]; }
+@end
+
+@interface MRSourceSearchVC () <UISearchBarDelegate>
 @end
 
 @implementation MRSourceSearchVC {
