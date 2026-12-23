@@ -6,7 +6,7 @@ void MRSetPT(BOOL pt);
 // ---- folders
 NSString *MRBaseDir(void);        // /var/mobile/Documents/MangaPad
 NSString *MRMangaDir(void);       // CBZ files the user copies over
-NSString *MRDownloadsDir(void);   // chapters downloaded from MangaDex
+NSString *MRDownloadsDir(void);   // chapters downloaded from online sources
 NSString *MRCacheDir(void);
 NSString *MRICloudDir(void);
 void MREnsureDir(NSString *path);
@@ -22,11 +22,15 @@ BOOL MRIsArchiveName(NSString *n);              // cbz, zip
 BOOL MRIsPDFName(NSString *n);
 BOOL MRIsBookName(NSString *n);                 // anything read as one file: cbz, zip, pdf
 NSString *MRHashKey(NSString *s);               // short filesystem-safe key
+BOOL MRIsOnlineKind(NSString *kind);            // online sources the reader can stream: "md" (MangaDex), "mf" (MangaFire)
+NSString *MRSourceName(NSString *kind);         // MangaDex | MangaFire
+NSString *MRSearchSource(NSInteger seg);        // search segment 0|1|2 -> nil | md | mf (nil = all)
+NSInteger MRSearchSegment(NSString *src);       // inverse, source may be nil (all)
 
 // ---- models
 @interface MRChapter : NSObject
-@property(nonatomic,copy) NSString *kind;       // md | file | dir
-@property(nonatomic,copy) NSString *ident;      // MangaDex id or path
+@property(nonatomic,copy) NSString *kind;       // md | mf | file | dir
+@property(nonatomic,copy) NSString *ident;      // source id or path
 @property(nonatomic,copy) NSString *mangaId, *number, *volume, *title, *lang, *group, *readableAt, *externalURL;
 @property(nonatomic) NSInteger pages;
 - (NSString *)key;
@@ -36,9 +40,11 @@ NSString *MRHashKey(NSString *s);               // short filesystem-safe key
 @end
 @interface MRManga : NSObject
 @property(nonatomic,copy) NSString *ident, *title, *author, *desc, *status, *coverFile, *originalLang;
+@property(nonatomic,copy) NSString *source;            // online source: md | mf (nil in older saved items means md)
+@property(nonatomic,copy) NSString *coverURLString;    // absolute cover URL, when it can't be built from coverFile
 @property(nonatomic,copy) NSArray *langs;
 @property(nonatomic) BOOL longStrip;
-- (NSString *)coverURL:(NSInteger)size;         // 256 or 512
+- (NSString *)coverURL:(NSInteger)size;         // 256 or 512; ignored by sources that send an absolute coverURL
 - (NSDictionary *)toDict;
 + (MRManga *)fromDict:(NSDictionary *)d;
 @end

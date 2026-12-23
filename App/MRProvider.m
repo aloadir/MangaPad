@@ -1,6 +1,7 @@
 #import "MRProvider.h"
 #import "MRStore.h"
 #import "MRDownloader.h"
+#import "MRMangaFire.h"
 #include "MRZip.h"
 BOOL MRIsImageData(NSData *d){
     if(d.length<12) return NO; const uint8_t *b=d.bytes;
@@ -134,9 +135,34 @@ NSString *MRDownloadDirFor(NSString *m,NSString *c){ return [[MRDownloadsDir() s
 }
 @end
 
+// ---- MangaFire pages, reusing the disk cache and queue of MRNetProvider
+@interface MRMFProvider : MRNetProvider{ NSArray *_urls; NSMutableArray *_waiting; } @end
+@implementation MRMFProvider
+- (NSString *)variant{ return @"f"; }
+- (void)prepare:(void(^)(NSError *))done{
+    if(_urls.count){ done(nil); return; }
+    if(_waiting){ [_waiting addObject:[done copy]]; return; }     // simultaneous callers share one request
+    _waiting=[NSMutableArray arrayWithObject:[done copy]];
+    [MRMangaFire pagesOf:self->_c done:^(NSArray *u,NSError *e){
+        if(!e&&!u.count) e=MRError(T(@"MangaFire has no pages for this chapter.",@"O MangaFire não tem páginas para este capítulo."));
+        if(!e){ self->_urls=u; self.count=(NSInteger)u.count; }
+        NSArray *w=self->_waiting; self->_waiting=nil; for(void(^b)(NSError *) in w) b(e);
+    }];
+}
+- (void)fetch:(NSInteger)i attempt:(NSInteger)k done:(void(^)(NSData *,NSError *))done{
+    if(i>=(NSInteger)_urls.count){ done(nil,MRError(@"?")); return; }
+    _reqs[@(i)]=[[MRHTTP shared] get:_urls[i] priority:self.priority done:^(MRResponse *r){
+        [self->_reqs removeObjectForKey:@(i)]; BOOL ok=!r.error&&MRIsImageData(r.data);
+        if(ok){ done(r.data,nil); return; }
+        if(k<2) [self fetch:i attempt:k+1 done:done];
+        else done(nil,r.error?:MRError(T(@"This page didn't load.",@"Esta página não carregou.")));
+    }];
+}
+@end
+
 @implementation MRProvider(Make)
 + (MRProvider *)providerFor:(MRChapter *)c{
-    if([c.kind isEqualToString:@"md"]){
+    if(MRIsOnlineKind(c.kind)){
         if(MRIsDownloaded(c.ident)) return [[MRDirProvider alloc] initWithPath:MRDownloadDirFor(c.mangaId,c.ident)];
         return [self onlineProviderFor:c saver:[MRStore shared].dataSaver];
     }
@@ -144,5 +170,8 @@ NSString *MRDownloadDirFor(NSString *m,NSString *c){ return [[MRDownloadsDir() s
     if(MRIsPDFName(c.ident)){ Class k=NSClassFromString(@"MRPDFProvider"); return [(MRDirProvider *)[k alloc] initWithPath:c.ident]; }   // lives with the drawing code
     return [[MRZipProvider alloc] initWithPath:c.ident];
 }
-+ (MRProvider *)onlineProviderFor:(MRChapter *)c saver:(BOOL)s{ return [[MRMDProvider alloc] initWithChapter:c saver:s]; }
++ (MRProvider *)onlineProviderFor:(MRChapter *)c saver:(BOOL)s{
+    if([c.kind isEqualToString:@"mf"]) return [[MRMFProvider alloc] initWithChapter:c];
+    return [[MRMDProvider alloc] initWithChapter:c saver:s];
+}
 @end
