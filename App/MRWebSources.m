@@ -63,8 +63,8 @@ static NSString *MRPlainText(NSString *html) {
         @[@"&#8217;", @"'"], @[@"&#8211;", @"-"], @[@"&#8212;", @"—"], @[@"&hellip;", @"…"]
     ];
     for (NSArray *p in pairs) s = [s stringByReplacingOccurrencesOfString:p[0] withString:p[1] options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
-    s = [s stringByReplacingOccurrencesOfString:@"\\n" withString:@" "];
-    s = [s stringByReplacingOccurrencesOfString:@"\\t" withString:@" "];
+    s = [s stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+    s = [s stringByReplacingOccurrencesOfString:@"\t" withString:@" "];
     while ([s rangeOfString:@"  "].location != NSNotFound) s = [s stringByReplacingOccurrencesOfString:@"  " withString:@" "];
     return [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
