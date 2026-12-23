@@ -42,6 +42,7 @@ void MRAskGroup(UIViewController *vc, NSArray *paths, void(^done)(void));
 void MRAskRenameGroup(UIViewController *vc, NSString *path, void(^done)(NSString *newPath));
 void MRAskUngroup(UIViewController *vc, NSString *path, void(^done)(void));
 @interface MRSearchVC : UICollectionViewController @end
+@interface MRSourceSearchVC : MRTableVC @end
 @interface MRDetailVC : MRTableVC
 - (instancetype)initWithManga:(MRManga *)m;
 @end
