@@ -189,6 +189,9 @@ void MRFillFileCell(MRGridCell *c,NSDictionary *i){
 @end
 // ================================================================== Unified manga search
 @interface MRSearchVC()<UISearchBarDelegate>
+- (void)cancelSearchRequests;
+- (void)combinedSearchPartFinished:(NSInteger)generation;
+- (void)rebuildCombinedResults;
 @end
 @implementation MRSearchVC {
     NSMutableArray *_r;
