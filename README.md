@@ -6,8 +6,8 @@ A manga and comics reader for the **iPad 2 and other old iPads stuck on iOS 9**.
 
 ## What it does
 
-- **MangaDex:** search, popular and latest series, offline downloads, and a check for new chapters when the app opens.
-- **Other manga sources:** browse MangaFire, Mangago, MangaHere and Demonic Scans individually, or search all four together. Source pages open in an in-app browser; JavaScript-driven search pages remain usable there.
+- **Unified manga search:** search MangaDex, MangaFire, Mangago, MangaHere and Demonic Scans from the MangaDex search bar. Results appear together with source labels; MangaDex series keep their native detail, chapter and offline-download features.
+- **Browse other manga sources:** open each source individually or use its own search page. Third-party results open in an in-app browser; JavaScript-driven pages remain usable there. Offline downloads and native chapter parsing are currently MangaDex-only.
 - **Your own files:** CBZ, ZIP, PDF, and JPG, PNG, GIF, WebP, BMP or TIFF images.
 - **Send files from a PC:** the app hosts a small web page. Open it in the PC's browser and drag files or folders in.
 - **iCloud Drive:** browse it or import files from it.
