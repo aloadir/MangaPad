@@ -356,11 +356,7 @@ void MRFillFileCell(MRGridCell *c,NSDictionary *i){
         if(!s||s->_gen!=generation) return;
         s->_busy=NO;
         if(error){
-            if(!s->_r.count) s.collectionView.backgroundView=MREmptyLabel([error.localizedDescription stringByAppendingString:T(@"
-
-Pull down to try again.",@"
-
-Puxe para tentar novamente.")]);
+            if(!s->_r.count) s.collectionView.backgroundView=MREmptyLabel([error.localizedDescription stringByAppendingString:T(@"\n\nPull down to try again.",@"\n\nPuxe para tentar novamente.")]);
             s->_langsUsed=nil;
             return;
         }
