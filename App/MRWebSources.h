@@ -7,6 +7,7 @@
 @property(nonatomic,copy) NSString *url;
 @property(nonatomic,copy) NSString *coverURL;
 @property(nonatomic,copy) NSString *subtitle;
+@property(nonatomic) BOOL shortcut;
 @end
 
 NSArray *MRWebSourceIDs(void);
