@@ -66,6 +66,9 @@ static NSArray *langTable(void){
 NSArray *MRAllLangs(void){ return [langTable() valueForKey:@"firstObject"]; }
 NSString *MRLangName(NSString *c){ for(NSArray *p in langTable()) if([p[0] isEqualToString:c]) return p[1]; return c?:@"?"; }
 BOOL MRIsOnlineKind(NSString *kind){ return [kind isEqualToString:@"md"]||[kind isEqualToString:@"mf"]; }
+NSString *MRSourceName(NSString *k){ return [k isEqualToString:@"mf"]?@"MangaFire":@"MangaDex"; }
+NSString *MRSearchSource(NSInteger seg){ return seg==1?@"md":seg==2?@"mf":nil; }
+NSInteger MRSearchSegment(NSString *src){ return [src isEqualToString:@"mf"]?2:[src isEqualToString:@"md"]?1:0; }
 BOOL MRIsImageName(NSString *n){
     NSString *l=n.lastPathComponent; if([l hasPrefix:@"."] || [n rangeOfString:@"__MACOSX"].length) return NO;
     return [@[@"jpg",@"jpeg",@"jfif",@"png",@"gif",@"webp",@"bmp",@"tif",@"tiff"] containsObject:l.pathExtension.lowercaseString];
