@@ -2,6 +2,7 @@
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TC="${MANGAPAD_TOOLCHAIN:-$ROOT/.toolchain}"
 LLVM="${LLVM_BIN:-$(ls -d /usr/lib/llvm-*/bin 2>/dev/null | sort -V | tail -1)}"
+LLD_BIN="${LLD_BIN:-$(command -v ld.lld 2>/dev/null || true)}"
 JOBS="${JOBS:-$(nproc)}"
 # get <folder> <address> <commit>: downloads exactly one commit
 get(){

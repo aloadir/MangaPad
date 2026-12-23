@@ -1,4 +1,5 @@
 #import "MRUI.h"
+#import "MRWebSources.h"
 UIColor *MRAccent(void){ return MRIsDark()?[UIColor colorWithRed:0.93 green:0.38 blue:0.40 alpha:1]:[UIColor colorWithRed:0.82 green:0.27 blue:0.30 alpha:1]; }
 BOOL MRIsDark(void){ return [MRStore shared].theme>0; }
 static UIColor *pick(CGFloat light,CGFloat gray,CGFloat black){ NSInteger t=[MRStore shared].theme; return [UIColor colorWithWhite:t==0?light:t==1?gray:black alpha:1]; }
@@ -186,39 +187,226 @@ void MRFillFileCell(MRGridCell *c,NSDictionary *i){
     [o addObject:@[T(@"Delete from iPad…",@"Apagar do iPad…"),^{ dispatch_async(dispatch_get_main_queue(),^{ MRAskDelete(self,i,^{ [self reload]; }); }); },@YES]]; MRSheet(self,c,c.bounds,i[@"name"],o);
 }
 @end
-// ================================================================== MangaDex search
+// ================================================================== Unified manga search
 @interface MRSearchVC()<UISearchBarDelegate>
+- (void)cancelSearchRequests;
+- (void)combinedSearchPartFinished:(NSInteger)generation;
+- (void)rebuildCombinedResults;
 @end
-@implementation MRSearchVC{ NSMutableArray *_r; NSInteger _off,_total,_gen; BOOL _busy; UISearchBar *_sb; UISegmentedControl *_seg; NSArray *_langsUsed; }
+@implementation MRSearchVC {
+    NSMutableArray *_r;
+    NSInteger _off, _total, _gen, _pendingSources;
+    BOOL _busy;
+    UISearchBar *_sb;
+    UISegmentedControl *_seg;
+    NSArray *_langsUsed;
+    NSString *_activeQuery;
+    NSMutableArray *_searchRequests;
+    NSArray *_combinedMD;
+    NSInteger _combinedTotal;
+    NSMutableDictionary *_combinedSources, *_sourceErrors;
+    NSMutableSet *_finishedSources;
+    NSError *_mangaDexSearchError;
+}
 - (instancetype)init{ return [super initWithCollectionViewLayout:MRGridLayout()]; }
 - (void)viewDidLoad{
-    [super viewDidLoad]; self.title=@"MangaDex"; _r=[NSMutableArray array]; self.collectionView.backgroundColor=MRBg(); self.collectionView.indicatorStyle=MRIsDark()?UIScrollViewIndicatorStyleWhite:UIScrollViewIndicatorStyleDefault; self.collectionView.alwaysBounceVertical=YES; self.collectionView.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag; [self.collectionView registerClass:[MRGridCell class] forCellWithReuseIdentifier:@"c"];
-    _sb=[[UISearchBar alloc] initWithFrame:CGRectMake(0,0,360,44)]; _sb.placeholder=T(@"Search MangaDex",@"Buscar no MangaDex"); _sb.delegate=self; if(MRIsDark()){ _sb.searchBarStyle=UISearchBarStyleMinimal; _sb.keyboardAppearance=UIKeyboardAppearanceDark; for(UIView *a in _sb.subviews) for(UIView *f in [a.subviews arrayByAddingObject:a]) if([f isKindOfClass:[UITextField class]]) [(UITextField *)f setTextColor:MRText()]; } self.navigationItem.titleView=_sb;
-    _seg=[[UISegmentedControl alloc] initWithItems:@[T(@"Popular",@"Populares"),T(@"Latest",@"Recentes")]]; _seg.selectedSegmentIndex=0; [_seg addTarget:self action:@selector(fresh) forControlEvents:UIControlEventValueChanged]; self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:_seg];
-    self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:T(@"Languages",@"Idiomas") style:UIBarButtonItemStylePlain target:self action:@selector(langs)];
+    [super viewDidLoad];
+    self.title=@"MangaDex";
+    _r=[NSMutableArray array];
+    _searchRequests=[NSMutableArray array];
+    self.collectionView.backgroundColor=MRBg();
+    self.collectionView.indicatorStyle=MRIsDark()?UIScrollViewIndicatorStyleWhite:UIScrollViewIndicatorStyleDefault;
+    self.collectionView.alwaysBounceVertical=YES;
+    self.collectionView.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag;
+    [self.collectionView registerClass:[MRGridCell class] forCellWithReuseIdentifier:@"c"];
+    _sb=[[UISearchBar alloc] initWithFrame:CGRectMake(0,0,360,44)];
+    _sb.placeholder=T(@"Search all manga sources",@"Buscar em todas as fontes");
+    _sb.delegate=self;
+    if(MRIsDark()){
+        _sb.searchBarStyle=UISearchBarStyleMinimal;
+        _sb.keyboardAppearance=UIKeyboardAppearanceDark;
+        for(UIView *a in _sb.subviews) for(UIView *f in [a.subviews arrayByAddingObject:a])
+            if([f isKindOfClass:[UITextField class]]) [(UITextField *)f setTextColor:MRText()];
+    }
+    self.navigationItem.titleView=_sb;
+    _seg=[[UISegmentedControl alloc] initWithItems:@[T(@"Popular",@"Populares"),T(@"Latest",@"Recentes")]];
+    _seg.selectedSegmentIndex=0;
+    [_seg addTarget:self action:@selector(fresh) forControlEvents:UIControlEventValueChanged];
+    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:_seg];
+    UIBarButtonItem *languages=[[UIBarButtonItem alloc] initWithTitle:T(@"Languages",@"Idiomas") style:UIBarButtonItemStylePlain target:self action:@selector(langs)];
+    UIBarButtonItem *sources=[[UIBarButtonItem alloc] initWithTitle:T(@"Browse",@"Fontes") style:UIBarButtonItemStylePlain target:self action:@selector(sources)];
+    self.navigationItem.rightBarButtonItems=@[languages,sources];
 }
+- (void)dealloc{ [self cancelSearchRequests]; }
 - (void)viewDidLayoutSubviews{ [super viewDidLayoutSubviews]; MRFitGrid(self.collectionView); }
 - (void)viewWillAppear:(BOOL)a{ [super viewWillAppear:a]; if(![_langsUsed isEqual:[MRStore shared].chapterLangs]) [self fresh]; }
 - (void)langs{ [self.navigationController pushViewController:[[MRLangsVC alloc] initWithStyle:UITableViewStyleGrouped] animated:YES]; }
-- (void)fresh{ _gen++; _busy=NO; _off=_total=0; [_r removeAllObjects]; [self.collectionView reloadData]; _langsUsed=[MRStore shared].chapterLangs; [self more]; }
-- (void)more{
-    if(_busy||(_off>0&&_off>=_total)) return; _busy=YES; NSInteger g=_gen; __weak MRSearchVC *w=self; if(!_r.count) self.collectionView.backgroundView=MREmptyLabel(T(@"Loading…",@"Carregando…"));
-    NSString *q=[_sb.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [MRMangaDex search:q order:q.length?@"relevance":_seg.selectedSegmentIndex==1?@"latestUploadedChapter":@"followedCount" offset:_off done:^(NSArray *m,NSInteger t,NSError *e){
-        MRSearchVC *s=w; if(!s||s->_gen!=g) return; s->_busy=NO;
-        if(e){ if(!s->_r.count) s.collectionView.backgroundView=MREmptyLabel([e.localizedDescription stringByAppendingString:T(@"\n\nPull down to try again.",@"\n\nPuxe para baixo para tentar de novo.")]); s->_langsUsed=nil; return; }
-        s->_off+=30; s->_total=t; [s->_r addObjectsFromArray:m]; s.collectionView.backgroundView=s->_r.count?nil:MREmptyLabel(T(@"Nothing found in your languages.",@"Nada encontrado nos seus idiomas.")); [s.collectionView reloadData];
+- (void)sources{ [self.navigationController pushViewController:[MRSourceSearchVC new] animated:YES]; }
+- (void)cancelSearchRequests{
+    for(MRRequest *request in _searchRequests) [request cancel];
+    [_searchRequests removeAllObjects];
+}
+- (MRWebManga *)shortcutForSource:(NSString *)sourceID title:(NSString *)title url:(NSString *)url subtitle:(NSString *)subtitle{
+    MRWebManga *m=[MRWebManga new];
+    m.sourceID=sourceID;
+    m.sourceName=MRWebSourceName(sourceID);
+    m.title=title;
+    m.url=url;
+    m.subtitle=subtitle;
+    m.shortcut=YES;
+    return m;
+}
+- (void)fresh{
+    _gen++;
+    [self cancelSearchRequests];
+    _busy=NO;
+    _off=_total=0;
+    [_r removeAllObjects];
+    _langsUsed=[MRStore shared].chapterLangs;
+    _activeQuery=[[_sb.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] copy];
+    self.navigationItem.leftBarButtonItem.enabled=!_activeQuery.length;
+    [self.collectionView reloadData];
+    if(_activeQuery.length){
+        [self searchEverywhere:_activeQuery generation:_gen];
+    }else{
+        [self more];
+    }
+}
+- (void)searchEverywhere:(NSString *)query generation:(NSInteger)generation{
+    NSArray *sourceIDs=MRWebSourceIDs();
+    _busy=YES;
+    _pendingSources=(NSInteger)sourceIDs.count+1;
+    _combinedMD=@[];
+    _combinedTotal=0;
+    _combinedSources=[NSMutableDictionary dictionary];
+    _sourceErrors=[NSMutableDictionary dictionary];
+    _finishedSources=[NSMutableSet set];
+    _mangaDexSearchError=nil;
+    self.collectionView.backgroundView=MREmptyLabel(T(@"Searching MangaDex and other sources…",@"Buscando no MangaDex e em outras fontes…"));
+    [self.collectionView reloadData];
+
+    __weak MRSearchVC *weakSelf=self;
+    MRRequest *md=[MRMangaDex search:query order:@"relevance" offset:0 done:^(NSArray *m,NSInteger total,NSError *error){
+        MRSearchVC *s=weakSelf;
+        if(!s||s->_gen!=generation) return;
+        s->_combinedMD=m?:@[];
+        s->_combinedTotal=total;
+        s->_mangaDexSearchError=error;
+        [s combinedSearchPartFinished:generation];
+        [s rebuildCombinedResults];
     }];
+    if(md) [_searchRequests addObject:md];
+
+    for(NSString *sourceID in sourceIDs){
+        MRRequest *request=MRWebSourceSearch(sourceID,query,^(NSArray *results,NSError *error){
+            MRSearchVC *s=weakSelf;
+            if(!s||s->_gen!=generation) return;
+            s->_combinedSources[sourceID]=results?:@[];
+            if(error) s->_sourceErrors[sourceID]=error.localizedDescription?:@"Unavailable";
+            [s->_finishedSources addObject:sourceID];
+            [s combinedSearchPartFinished:generation];
+            [s rebuildCombinedResults];
+        });
+        if(request) [_searchRequests addObject:request];
+    }
 }
-- (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d{ if(s.contentOffset.y+s.contentInset.top<-70&&!_busy) [self fresh]; }
-- (void)searchBarSearchButtonClicked:(UISearchBar *)b{ [b resignFirstResponder]; [self fresh]; }
-- (void)searchBar:(UISearchBar *)b textDidChange:(NSString *)t{ if(!t.length) [self fresh]; }
-- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s{ return (NSInteger)_r.count; }
+- (void)combinedSearchPartFinished:(NSInteger)generation{
+    if(_gen!=generation||_pendingSources<=0) return;
+    _pendingSources--;
+    if(!_pendingSources){
+        _busy=NO;
+        _off=30;
+        _total=_combinedTotal;
+    }
+}
+- (void)rebuildCombinedResults{
+    [_r removeAllObjects];
+    [_r addObjectsFromArray:_combinedMD?:@[]];
+    for(NSString *sourceID in MRWebSourceIDs()){
+        if(![_finishedSources containsObject:sourceID]) continue;
+        NSArray *found=_combinedSources[sourceID]?:@[];
+        [_r addObjectsFromArray:found];
+        if(!found.count){
+            NSString *url=MRWebSourceSearchURL(sourceID,_activeQuery);
+            NSString *label=[NSString stringWithFormat:T(@"Open %@ search in browser",@"Abrir busca de %@ no navegador"),MRWebSourceName(sourceID)];
+            NSString *note=_sourceErrors[sourceID]?:T(@"No results could be read from this page",@"Não foi possível ler os resultados desta página");
+            [_r addObject:[self shortcutForSource:sourceID title:label url:url subtitle:note]];
+        }
+    }
+    if(_r.count){
+        self.collectionView.backgroundView=nil;
+    }else if(_pendingSources){
+        self.collectionView.backgroundView=MREmptyLabel(T(@"Searching MangaDex and other sources…",@"Buscando no MangaDex e em outras fontes…"));
+    }else{
+        NSString *message=_mangaDexSearchError.localizedDescription?:T(@"No results found.",@"Nenhum resultado encontrado.");
+        self.collectionView.backgroundView=MREmptyLabel(message);
+    }
+    [self.collectionView reloadData];
+}
+- (void)more{
+    if(_busy||(_off>0&&_off>=_total)) return;
+    _busy=YES;
+    NSInteger generation=_gen;
+    __weak MRSearchVC *weakSelf=self;
+    if(!_r.count) self.collectionView.backgroundView=MREmptyLabel(T(@"Loading…",@"Carregando…"));
+    NSString *query=_activeQuery?:@"";
+    NSString *order=query.length?@"relevance":(_seg.selectedSegmentIndex==1?@"latestUploadedChapter":@"followedCount");
+    MRRequest *request=[MRMangaDex search:query order:order offset:_off done:^(NSArray *m,NSInteger total,NSError *error){
+        MRSearchVC *s=weakSelf;
+        if(!s||s->_gen!=generation) return;
+        s->_busy=NO;
+        if(error){
+            if(!s->_r.count) s.collectionView.backgroundView=MREmptyLabel([error.localizedDescription stringByAppendingString:T(@"\n\nPull down to try again.",@"\n\nPuxe para tentar novamente.")]);
+            s->_langsUsed=nil;
+            return;
+        }
+        s->_off+=30;
+        s->_total=total;
+        [s->_r addObjectsFromArray:m];
+        s.collectionView.backgroundView=s->_r.count?nil:MREmptyLabel(T(@"Nothing found in your languages.",@"Nada encontrado nos seus idiomas."));
+        [s.collectionView reloadData];
+    }];
+    if(request) [_searchRequests addObject:request];
+}
+- (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d{
+    if(s.contentOffset.y+s.contentInset.top<-70&&!_busy) [self fresh];
+}
+- (void)searchBarSearchButtonClicked:(UISearchBar *)bar{ [bar resignFirstResponder]; [self fresh]; }
+- (void)searchBar:(UISearchBar *)bar textDidChange:(NSString *)text{ if(!text.length) [self fresh]; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)section{ return (NSInteger)_r.count; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip{
-    MRGridCell *c=[cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip]; MRManga *m=_r[ip.item]; c.title.text=m.title; c.sub.text=m.author; c.badge.text=@"✓"; c.badge.hidden=[[MRStore shared] itemForKey:[@"md:" stringByAppendingString:m.ident]]==nil; [c.cover setURL:[m coverURL:256] keep:NO]; [c setNeedsLayout];
-    if(ip.item>=(NSInteger)_r.count-8) dispatch_async(dispatch_get_main_queue(),^{ [self more]; }); return c;
+    MRGridCell *cell=[cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip];
+    id result=_r[ip.item];
+    if([result isKindOfClass:[MRManga class]]){
+        MRManga *m=result;
+        cell.title.text=m.title;
+        cell.sub.text=m.author.length?[NSString stringWithFormat:@"MangaDex · %@",m.author]:@"MangaDex";
+        cell.badge.text=@"✓";
+        cell.badge.hidden=[[MRStore shared] itemForKey:[@"md:" stringByAppendingString:m.ident]]==nil;
+        [cell.cover setURL:[m coverURL:256] keep:NO];
+    }else{
+        MRWebManga *m=result;
+        cell.title.text=m.title;
+        cell.sub.text=m.shortcut?[NSString stringWithFormat:@"%@ · %@",m.sourceName,m.subtitle?:@""]:m.sourceName;
+        NSDictionary *codes=@{@"mf":@"MF",@"mg":@"MG",@"mh":@"MH",@"ds":@"DS"};
+        cell.badge.text=m.shortcut?@"WEB":(codes[m.sourceID]?:@"WEB");
+        cell.badge.hidden=NO;
+        [cell.cover setURL:m.coverURL keep:NO];
+    }
+    [cell setNeedsLayout];
+    if(ip.item>=(NSInteger)_r.count-8) dispatch_async(dispatch_get_main_queue(),^{ [self more]; });
+    return cell;
 }
-- (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip{ [_sb resignFirstResponder]; [self.navigationController pushViewController:[[MRDetailVC alloc] initWithManga:_r[ip.item]] animated:YES]; }
+- (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip{
+    [_sb resignFirstResponder];
+    id result=_r[ip.item];
+    if([result isKindOfClass:[MRManga class]]){
+        [self.navigationController pushViewController:[[MRDetailVC alloc] initWithManga:result] animated:YES];
+    }else{
+        MRWebManga *m=result;
+        MROpenSourceURL(m.url,m.sourceName,self);
+    }
+}
 @end
 // ================================================================== series page
 @implementation MRDetailVC{ MRManga *_m; NSString *_key; NSArray *_all,*_shown,*_langs; NSString *_lang; BOOL _asc,_busy,_open; UIView *_head; MRCoverView *_cover; UILabel *_t,*_sub,*_desc; UIButton *_add,*_read,*_dl; UISegmentedControl *_seg; UILabel *_foot; NSString *_err; NSArray *_langsUsed; }

@@ -5,6 +5,7 @@
 #     pip install pillow reportlab img2pdf pikepdf playwright && playwright install chromium
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
+[ -n "$LLD_BIN" ] && [ -x "$LLD_BIN" ] || { echo "Missing ld.lld. Install the test prerequisites with: sudo apt install lld"; exit 1; }
 G=$TC/gnustep; H=$TC/host; export CC=clang CXX=clang++ LD_LIBRARY_PATH="$G/lib:$TC/lib"; mkdir -p "$G" "$H/lib" "$H/include"
 get gsmake   https://github.com/gnustep/tools-make 7e585f8e45e4aeb2eeca8d9c362fb04f18df25ec
 get libobjc2 https://github.com/gnustep/libobjc2   82affec66250e86bb204b41e1bf9a6a6aecbf022
@@ -15,7 +16,7 @@ if [ ! -f "$G/lib/libgnustep-base.so" ]; then
   mk(){ cd "$TC/src/gsmake"; ./configure --prefix="$G" --with-layout=fhs --with-library-combo=ng-gnu-gnu --with-runtime-abi=gnustep-2.0 >configure.out 2>&1; make install >>configure.out 2>&1; }
   mk; cd "$TC/src/libobjc2"
   cmake -G Ninja -S . -B b -DCMAKE_BUILD_TYPE=Release -DTESTS=OFF -DCMAKE_ASM_COMPILER=clang -DCMAKE_INSTALL_PREFIX="$G" -DGNUSTEP_INSTALL_TYPE=NONE -DEMBEDDED_BLOCKS_RUNTIME=ON >/dev/null; ninja -C b install >/dev/null
-  export PKG_CONFIG_PATH="$G/lib/pkgconfig" CPPFLAGS="-I$G/include" LDFLAGS="-L$G/lib -fuse-ld=lld"
+  export PKG_CONFIG_PATH="$G/lib/pkgconfig" CPPFLAGS="-I$G/include" LDFLAGS="-L$G/lib -fuse-ld=$LLD_BIN"
   mk; set +u; . "$G/share/GNUstep/Makefiles/GNUstep.sh"; set -u
   cd "$TC/src/gsbase"; { ./configure --disable-tls --disable-libcurl --disable-nsurlsession && make -j"$JOBS" && make install; } >build.out 2>&1 || { tail -20 build.out; exit 1; }
   unset CPPFLAGS LDFLAGS PKG_CONFIG_PATH

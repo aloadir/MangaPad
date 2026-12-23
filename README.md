@@ -6,7 +6,8 @@ A manga and comics reader for the **iPad 2 and other old iPads stuck on iOS 9**.
 
 ## What it does
 
-- **MangaDex:** search, popular and latest series, offline downloads, and a check for new chapters when the app opens.
+- **Unified manga search:** search MangaDex, MangaFire, Mangago, MangaHere and Demonic Scans from the MangaDex search bar. Results appear together with source labels; MangaDex series keep their native detail, chapter and offline-download features.
+- **Browse other manga sources:** open each source individually or use its own search page. Third-party results open in an in-app browser; JavaScript-driven pages remain usable there. Offline downloads and native chapter parsing are currently MangaDex-only.
 - **Your own files:** CBZ, ZIP, PDF, and JPG, PNG, GIF, WebP, BMP or TIFF images.
 - **Send files from a PC:** the app hosts a small web page. Open it in the PC's browser and drag files or folders in.
 - **iCloud Drive:** browse it or import files from it.
@@ -46,7 +47,8 @@ They cover the MangaDex client, downloads, storage, groups, the reader's paging,
 They don't cover how the screens look or real speed: check those on an iPad.
 
 ```sh
-tools/setup-tests.sh   # once; the packages it needs are listed at the top of the file
+# After tools/setup.sh, install the apt/pip prerequisites listed at the top of tools/setup-tests.sh.
+tools/setup-tests.sh   # once; builds the GNUstep host runtime and test libraries
 Tests/run_all.sh
 ```
 
@@ -56,6 +58,7 @@ Tests/run_all.sh
 |---|---|
 | `App/MRHTTP.m` | Networking with curl and mbedTLS, because iOS 9 has no TLS 1.3 and its root certificates are outdated |
 | `App/MRMangaDex.m`, `MRDownloader.m` | MangaDex client, downloads and the check for new chapters |
+| `App/MRWebSources.m`, `MRSourceUI.m` | Search adapters and in-app browser for other manga sources |
 | `App/MRProvider.m`, `MRZip.c`, `MRPDF.m`, `MRPDFScan.m` | Where pages come from: archives, folders, PDFs or the network |
 | `App/MRImage.m` | Decodes images straight to the size needed, to fit in 512 MB of RAM |
 | `App/MRReader.m` | The reader |

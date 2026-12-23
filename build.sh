@@ -7,7 +7,7 @@ VER=$(grep -oE 'MR_VERSION @"[0-9.]+' $R/App/MRCore.h | grep -oE '[0-9.]+$'); O=
 F="-O2 -g0 -I$I/include -Wall -Wno-objc-protocol-method-implementation -Wno-incomplete-implementation -Wno-deprecated-declarations"
 for f in $R/App/*.m $R/App/*.c $R/Res/compat.c; do b=$(basename $f); X=""; [[ $f == *.m ]] && X="-fobjc-arc -fobjc-exceptions"; echo "$CC $F $X -c $f -o $O/$b.o"; done | xargs -P"$JOBS" -I{} sh -c "{}"
 A=$R/out/MangaPad.app; mkdir -p $A
-$CC -Wl,-dead_strip -Wl,-sdk_version,9.3 -o $A/MangaPad $O/*.o $I/lib/libcurl.a $I/lib/libmbedtls.a $I/lib/libz.a $I/lib/libwebpdec.a -fobjc-arc -framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO -framework CoreFoundation -framework SystemConfiguration
+$CC -Wl,-dead_strip -Wl,-sdk_version,9.3 -o $A/MangaPad $O/*.o $I/lib/libcurl.a $I/lib/libmbedtls.a $I/lib/libz.a $I/lib/libwebpdec.a -fobjc-arc -framework UIKit -framework Foundation -framework CFNetwork -framework CoreGraphics -framework QuartzCore -framework ImageIO -framework CoreFoundation -framework SystemConfiguration
 $LLVM/llvm-strip -x $A/MangaPad 2>/dev/null || true
 sed "s/@VER@/$VER/g" $R/Res/Info.plist > $A/Info.plist; cp $R/Res/*.png $A/; cp $R/Res/cacert.pem $A/
 printf 'APPL????' > $A/PkgInfo
