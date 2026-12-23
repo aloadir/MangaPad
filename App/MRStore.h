@@ -11,10 +11,11 @@ extern NSString *const MRStoreChanged;
 @property(nonatomic,copy) NSString *readMode;         // rtl | ltr | vertical
 @property(nonatomic) BOOL twoUp, dataSaver, autoCheck, keepAwake;
 @property(nonatomic) NSInteger theme;                 // 0 light, 1 dark gray, 2 black
+@property(nonatomic,copy) NSString *searchSource;     // nil = all sources, or md | mf
 // keeps library, progress and recents right when files are renamed or deleted
 - (void)pathMoved:(NSString *)from to:(NSString *)to;
 - (void)pathRemoved:(NSString *)path;
-// library: dictionaries with key, kind (md|dir), title, path, manga (dict), coverPath, addedAt, readAt, lastKey, lastTitle, watermark, fresh
+// library: dictionaries with key, kind (md|mf|dir), title, path, manga (dict), coverPath, addedAt, readAt, lastKey, lastTitle, watermark, fresh
 - (NSArray *)library;
 - (NSMutableDictionary *)itemForKey:(NSString *)key;
 - (void)addItem:(NSDictionary *)item;
@@ -41,7 +42,7 @@ extern NSString *const MRStoreChanged;
 - (void)clearUpdates;
 @property(nonatomic) double lastCheck;
 @property(nonatomic) NSInteger unseenUpdates;
-// cached chapter lists for offline use
-- (NSArray *)cachedChapters:(NSString *)mangaId;
-- (void)cacheChapters:(NSArray *)ch forManga:(NSString *)mangaId;
+// cached chapter lists for offline use, one file per source and series ([Lists]/md_<id>.json)
+- (NSArray *)cachedChapters:(NSString *)m forSource:(NSString *)src;
+- (void)cacheChapters:(NSArray *)ch forManga:(NSString *)m source:(NSString *)src;
 @end

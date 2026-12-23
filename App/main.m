@@ -6,7 +6,7 @@ void MRRebuildUI(void){ [(id)[UIApplication sharedApplication].delegate performS
 @implementation MRAppDelegate
 - (void)build{
     NSUInteger sel=_tabs?_tabs.selectedIndex:0; NSArray *vcs=@[[MRLibraryVC new],[MRSearchVC new],[[MRFilesVC alloc] initWithStyle:UITableViewStyleGrouped],[MRUpdatesVC new],[[MRSettingsVC alloc] initWithStyle:UITableViewStyleGrouped]];
-    NSArray *names=@[T(@"Library",@"Biblioteca"),@"MangaDex",T(@"Files",@"Arquivos"),T(@"Updates",@"Novidades"),T(@"Settings",@"Ajustes")],*icons=@[@"tab-library",@"tab-search",@"tab-files",@"tab-updates",@"tab-settings"]; NSMutableArray *navs=[NSMutableArray array];
+    NSArray *names=@[T(@"Library",@"Biblioteca"),T(@"Search",@"Buscar"),T(@"Files",@"Arquivos"),T(@"Updates",@"Novidades"),T(@"Settings",@"Ajustes")],*icons=@[@"tab-library",@"tab-search",@"tab-files",@"tab-updates",@"tab-settings"]; NSMutableArray *navs=[NSMutableArray array];
     for(NSUInteger i=0;i<vcs.count;i++){ UINavigationController *n=[[UINavigationController alloc] initWithRootViewController:vcs[i]]; n.tabBarItem=[[UITabBarItem alloc] initWithTitle:names[i] image:[UIImage imageNamed:icons[i]] tag:(NSInteger)i]; if(MRIsDark()){ n.navigationBar.barStyle=UIBarStyleBlack; n.navigationBar.barTintColor=MRCellBg(); } [navs addObject:n]; }
     _tabs=[UITabBarController new]; if(MRIsDark()){ _tabs.tabBar.barStyle=UIBarStyleBlack; _tabs.tabBar.barTintColor=MRCellBg(); } self.window.tintColor=MRAccent(); self.window.backgroundColor=MRBg(); _tabs.viewControllers=navs; _tabs.selectedIndex=sel; self.window.rootViewController=_tabs; [self badge];
 }

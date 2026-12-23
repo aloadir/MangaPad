@@ -23,6 +23,9 @@ BOOL MRIsPDFName(NSString *n);
 BOOL MRIsBookName(NSString *n);                 // anything read as one file: cbz, zip, pdf
 NSString *MRHashKey(NSString *s);               // short filesystem-safe key
 BOOL MRIsOnlineKind(NSString *kind);            // online sources the reader can stream: "md" (MangaDex), "mf" (MangaFire)
+NSString *MRSourceName(NSString *kind);         // MangaDex | MangaFire
+NSString *MRSearchSource(NSInteger seg);        // search segment 0|1|2 -> nil | md | mf (nil = all)
+NSInteger MRSearchSegment(NSString *src);       // inverse, source may be nil (all)
 
 // ---- models
 @interface MRChapter : NSObject
